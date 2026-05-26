@@ -1,0 +1,31 @@
+# Build outputs
+build/
+CMakeFiles/
+cmake_build/
+
+# IDF files
+sdkconfig
+sdkconfig.old
+sdkconfig.cmake
+sdkconfig.h
+sdkconfig.json
+
+# Binaries
+*.elf
+*.bin
+*.map
+
+# Tools
+compile_commands.json
+.project
+
+# VS Code
+.vscode/
+
+# Component manager
+.idf-component-manager
+
+# Others
+*.log
+*.tmp
+
