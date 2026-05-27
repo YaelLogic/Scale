@@ -15,25 +15,56 @@ void ScaleMQTT::start(const char* brokerAddr) {
     mqtt_cfg.broker.address.uri = brokerAddr;
     
     m_client = esp_mqtt_client_init(&mqtt_cfg);
-    esp_mqtt_client_register_event(m_client, MQTT_EVENT_DATA, mqtt_event_handler, nullptr);
+    esp_mqtt_client_register_event(m_client, MQTT_EVENT_ANY, mqtt_event_handler, nullptr);
     esp_mqtt_client_start(m_client);
     
 }
 
-void ScaleMQTT::mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event_id, void *event_data) {
-    auto *event = (esp_mqtt_event_handle_t)event_data;
+void ScaleMQTT::mqtt_event_handler(
+    void* handler_args,
+    esp_event_base_t base,
+    int32_t event_id,
+    void* event_data) {
     
+    auto *event = (esp_mqtt_event_handle_t)event_data;
+
+    if (event->event_id == MQTT_EVENT_CONNECTED) {
+        ESP_LOGI(TAG, "MQTT connected");
+
+        esp_mqtt_client_subscribe(
+            event->client,
+            ScaleConfig::MQTT::CMD_TOPIC,
+            1
+        );
+
+        esp_mqtt_client_publish(
+            event->client,
+            ScaleConfig::MQTT::LOG_TOPIC,
+            "scale connected",
+            0,
+            1,
+            0
+        );
+    }
+
     if (event->event_id == MQTT_EVENT_DATA) {
-        // כאן אנחנו מפענחים את הפקודה 0x57
-        uint8_t cmdID = event->data[1]; // לפי הפרוטוקול בייט 1 הוא ה-Command ID
-        
-        if (cmdID == 0x57) { // Measure Weight
-            float weight_f;
-            if (m_sensor->getUnits(10, &weight_f) == ESP_OK) {
-                int32_t weight_int = (int32_t)weight_f;
-                sendResponse(event->data[0], 0, 0x57, 0x00, weight_int);
-            }
-        }
+        ESP_LOGI(TAG, "MQTT DATA RECEIVED");
+
+        ESP_LOGI(TAG, "Topic: %.*s",
+                 event->topic_len,
+                 event->topic);
+
+        ESP_LOGI(TAG, "Data len: %d",
+                 event->data_len);
+
+        esp_mqtt_client_publish(
+            event->client,
+            ScaleConfig::MQTT::RES_TOPIC,
+            "ESP got message",
+            0,
+            1,
+            0
+        );
     }
 }
 

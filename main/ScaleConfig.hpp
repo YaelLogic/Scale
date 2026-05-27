@@ -9,7 +9,7 @@ namespace ScaleConfig {
     }
 
     namespace MQTT {
-        inline constexpr const char* BROKER_ADDRESS = "mqtt://192.168.68.51:1883";
+        inline constexpr const char* BROKER_ADDRESS = "mqtt://192.168.4.52:1883";
 
         inline constexpr const char* LOG_TOPIC = SCALE_NAME "/log";
         inline constexpr const char* RES_TOPIC = SCALE_NAME "/res";

@@ -32,7 +32,7 @@ static void wifi_event_handler(
     if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
         ESP_LOGI(TAG, "WiFi connected, got IP");
 
-        //ScaleMQTT::start(ScaleConfig::MQTT::BROKER_ADDRESS);
+        ScaleMQTT::start(ScaleConfig::MQTT::BROKER_ADDRESS);
     }
 }
 
@@ -72,79 +72,74 @@ void init_wifi() {
     ESP_LOGI(TAG, "Connecting to WiFi: %s", ScaleConfig::WIFI::SSID);
 }
 
-// extern "C" void app_main(void) {
-//     init_wifi(); 
+extern "C" void app_main(void) {
 
-//     while (true) {
-//         vTaskDelay(pdMS_TO_TICKS(10000));
-//     }
-// }
+    init_wifi();
+
+    HX711Sensor sensor(GPIO_NUM_4, GPIO_NUM_5);
+
+    ESP_ERROR_CHECK(sensor.init());
+
+    while (true) {
+
+        int32_t raw = 0;
+
+        if (sensor.readRaw(&raw) == ESP_OK) {
+            ESP_LOGI(TAG, "HX711 RAW: %ld", raw);
+        }
+        else {
+            ESP_LOGE(TAG, "Failed reading HX711");
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+}
 
 // extern "C" void app_main(void) {
 
 //     init_wifi();
 
 //     HX711Sensor sensor(GPIO_NUM_4, GPIO_NUM_5);
-
 //     ESP_ERROR_CHECK(sensor.init());
+
+//     ESP_LOGI(TAG, "Wait 10 seconds for sensor warmup");
+//     vTaskDelay(pdMS_TO_TICKS(10000));
+
+//     ESP_LOGI(TAG, "Keep scale empty");
 
 //     while (true) {
 
-//         int32_t raw = 0;
+//         int64_t sum = 0;
+//         int32_t minVal = 0;
+//         int32_t maxVal = 0;
 
-//         if (sensor.readRaw(&raw) == ESP_OK) {
-//             ESP_LOGI(TAG, "HX711 RAW: %ld", raw);
+//         for (int i = 0; i < 30; i++) {
+//             int32_t raw = 0;
+
+//             if (sensor.readRaw(&raw) != ESP_OK) {
+//                 ESP_LOGE(TAG, "Read failed");
+//                 continue;
+//             }
+
+//             if (i == 0) {
+//                 minVal = raw;
+//                 maxVal = raw;
+//             }
+
+//             if (raw < minVal) minVal = raw;
+//             if (raw > maxVal) maxVal = raw;
+
+//             sum += raw;
+
+//             vTaskDelay(pdMS_TO_TICKS(50));
 //         }
-//         else {
-//             ESP_LOGE(TAG, "Failed reading HX711");
-//         }
+
+//         float avg = sum / 30.0f;
+//         int32_t range = maxVal - minVal;
+
+//         ESP_LOGI(TAG, "RAW AVG: %.2f | MIN: %ld | MAX: %ld | RANGE: %ld",
+//                  avg, minVal, maxVal, range);
 
 //         vTaskDelay(pdMS_TO_TICKS(1000));
 //     }
 // }
-extern "C" void app_main(void) {
-
-    init_wifi();
-
-    HX711Sensor sensor(GPIO_NUM_4, GPIO_NUM_5);
-    ESP_ERROR_CHECK(sensor.init());
-
-    ESP_LOGI(TAG, "Wait 10 seconds for sensor warmup");
-    vTaskDelay(pdMS_TO_TICKS(10000));
-
-    ESP_LOGI(TAG, "Make sure scale is empty");
-    vTaskDelay(pdMS_TO_TICKS(3000));
-
-    ESP_LOGI(TAG, "Taring...");
-    ESP_ERROR_CHECK(sensor.tare(30));
-
-    sensor.setScale(206.2f);
-
-    ESP_LOGI(TAG, "Tare done. Scale factor: 206.2");
-
-    while (true) {
-
-        int32_t raw = 0;
-        float grams = 0;
-
-        esp_err_t rawErr = sensor.readRaw(&raw);
-        esp_err_t gramsErr = sensor.getUnits(5, &grams);
-
-        if (rawErr == ESP_OK && gramsErr == ESP_OK) {
-
-            if (grams > -5.0f && grams < 5.0f) {
-                grams = 0.0f;
-            }
-
-            ESP_LOGI(TAG,
-                     "RAW: %ld | Weight: %.2f g",
-                     raw,
-                     grams);
-        }
-        else {
-            ESP_LOGE(TAG, "Scale read failed");
-        }
-
-        vTaskDelay(pdMS_TO_TICKS(500));
-    }
-}
