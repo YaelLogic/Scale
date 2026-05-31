@@ -1,7 +1,7 @@
 #pragma once
 #include "mqtt_client.h"
 #include "ScaleConfig.hpp"
-#include "HX711Sensor.hpp"
+#include "ScaleService.hpp"
 
 class ScaleMQTT {
 public:
@@ -13,6 +13,6 @@ public:
 
 private:
     static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event_id, void *event_data);
-    static HX711Sensor* m_sensor;
+    static ScaleService* m_scaleService;
     static esp_mqtt_client_handle_t m_client;
 };

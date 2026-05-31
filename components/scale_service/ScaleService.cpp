@@ -24,7 +24,13 @@ esp_err_t ScaleService::init() {
 }
 
 esp_err_t ScaleService::tare() {
-    return m_sensor.tare(30);
+    esp_err_t err = m_sensor.tare(30);
+
+    if (err == ESP_OK) {
+        resetStability();
+    }
+
+    return err;
 }
 
 esp_err_t ScaleService::update() {
@@ -119,4 +125,16 @@ float ScaleService::calculateMax() const {
     }
 
     return maxVal;
+}
+
+void ScaleService::resetStability() {
+    m_index = 0;
+    m_count = 0;
+    m_currentWeight = 0;
+    m_averageWeight = 0;
+    m_stable = false;
+
+    for (int i = 0; i < WINDOW_SIZE; i++) {
+        m_window[i] = 0;
+    }
 }

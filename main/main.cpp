@@ -73,73 +73,9 @@ void init_wifi() {
 }
 
 extern "C" void app_main(void) {
-
     init_wifi();
 
-    HX711Sensor sensor(GPIO_NUM_4, GPIO_NUM_5);
-
-    ESP_ERROR_CHECK(sensor.init());
-
     while (true) {
-
-        int32_t raw = 0;
-
-        if (sensor.readRaw(&raw) == ESP_OK) {
-            ESP_LOGI(TAG, "HX711 RAW: %ld", raw);
-        }
-        else {
-            ESP_LOGE(TAG, "Failed reading HX711");
-        }
-
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }
-
-// extern "C" void app_main(void) {
-
-//     init_wifi();
-
-//     HX711Sensor sensor(GPIO_NUM_4, GPIO_NUM_5);
-//     ESP_ERROR_CHECK(sensor.init());
-
-//     ESP_LOGI(TAG, "Wait 10 seconds for sensor warmup");
-//     vTaskDelay(pdMS_TO_TICKS(10000));
-
-//     ESP_LOGI(TAG, "Keep scale empty");
-
-//     while (true) {
-
-//         int64_t sum = 0;
-//         int32_t minVal = 0;
-//         int32_t maxVal = 0;
-
-//         for (int i = 0; i < 30; i++) {
-//             int32_t raw = 0;
-
-//             if (sensor.readRaw(&raw) != ESP_OK) {
-//                 ESP_LOGE(TAG, "Read failed");
-//                 continue;
-//             }
-
-//             if (i == 0) {
-//                 minVal = raw;
-//                 maxVal = raw;
-//             }
-
-//             if (raw < minVal) minVal = raw;
-//             if (raw > maxVal) maxVal = raw;
-
-//             sum += raw;
-
-//             vTaskDelay(pdMS_TO_TICKS(50));
-//         }
-
-//         float avg = sum / 30.0f;
-//         int32_t range = maxVal - minVal;
-
-//         ESP_LOGI(TAG, "RAW AVG: %.2f | MIN: %ld | MAX: %ld | RANGE: %ld",
-//                  avg, minVal, maxVal, range);
-
-//         vTaskDelay(pdMS_TO_TICKS(1000));
-//     }
-// }

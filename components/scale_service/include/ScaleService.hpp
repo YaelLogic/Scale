@@ -9,7 +9,7 @@ public:
 
     esp_err_t init();
     esp_err_t tare();
-
+    void resetStability();
     esp_err_t update();
 
     float getWeight() const;
