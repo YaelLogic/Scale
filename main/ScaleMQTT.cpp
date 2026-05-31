@@ -8,6 +8,7 @@
 static const char *TAG = "ScaleMQTT";
 ScaleService *ScaleMQTT::m_scaleService = nullptr;
 esp_mqtt_client_handle_t ScaleMQTT::m_client = nullptr;
+bool ScaleMQTT::m_isTared = false;
 
 void ScaleMQTT::start(const char *brokerAddr)
 {
@@ -15,10 +16,19 @@ void ScaleMQTT::start(const char *brokerAddr)
     m_scaleService = new ScaleService(GPIO_NUM_4, GPIO_NUM_5);
 
     ESP_ERROR_CHECK(m_scaleService->init());
-    ESP_LOGI(TAG, "Taring scale...");
 
-    ESP_ERROR_CHECK(m_scaleService->tare());
-    ESP_LOGI(TAG, "Scale tare completed");
+    vTaskDelay(pdMS_TO_TICKS(10000));
+
+    xTaskCreate(
+        scale_monitor_task,
+        "scale_monitor_task",
+        4096,
+        nullptr,
+        5,
+        nullptr);
+
+    vTaskDelay(pdMS_TO_TICKS(10000));
+    ESP_LOGI(TAG, "Scale ready. Send T command to tare.");
 
     esp_mqtt_client_config_t mqtt_cfg = {};
     mqtt_cfg.broker.address.uri = brokerAddr;
@@ -86,6 +96,7 @@ void ScaleMQTT::mqtt_event_handler(
             }
 
             ESP_LOGI(TAG, "Tare completed");
+            m_isTared = true;
             sendResponse(address, 0, cmdID, 0x00, 0);
             return;
         }
@@ -94,45 +105,44 @@ void ScaleMQTT::mqtt_event_handler(
         {
             ESP_LOGI(TAG, "Measure Weight command received");
 
-            int32_t weight = 0;
-            bool stable = false;
-
-            for (int i = 0; i < 20; i++)
+            if (m_scaleService == nullptr)
             {
-                esp_err_t err = m_scaleService->update();
-
-                ESP_LOGI(TAG, "weight=%ld stable=%d",
-                         (int32_t)m_scaleService->getWeight(),
-                         m_scaleService->isStable());
-                         
-                if (err != ESP_OK)
+                if (!m_isTared)
                 {
-                    ESP_LOGE(TAG, "Scale update failed");
+                    ESP_LOGW(TAG, "Scale was not tared yet");
                     sendResponse(address, 0, cmdID, 0x03, 0);
                     return;
                 }
-
-                if (m_scaleService->isStable())
-                {
-                    stable = true;
-                    break;
-                }
-
-                vTaskDelay(pdMS_TO_TICKS(100));
-            }
-
-            if (!stable)
-            {
-                ESP_LOGW(TAG, "Scale stabilization timeout");
+                ESP_LOGE(TAG, "Scale service is null");
                 sendResponse(address, 0, cmdID, 0x03, 0);
                 return;
             }
 
-            weight = (int32_t)m_scaleService->getWeight();
+            ESP_LOGI(TAG, "Current weight=%.2f stable=%d empty=%d",
+                     m_scaleService->getWeight(),
+                     m_scaleService->isStable(),
+                     m_scaleService->isEmpty());
+
+            if (!m_scaleService->isStable())
+            {
+                ESP_LOGW(TAG, "Scale is not stable");
+                sendResponse(address, 0, cmdID, 0x03, 0);
+                return;
+            }
+
+            if (m_scaleService->isEmpty())
+            {
+                ESP_LOGW(TAG, "Scale is empty");
+                sendResponse(address, 0, cmdID, 0x02, 0);
+                return;
+            }
+
+            int32_t weight = (int32_t)m_scaleService->getWeight();
 
             ESP_LOGI(TAG, "Stable weight: %ld g", weight);
 
             sendResponse(address, 0, cmdID, 0x00, weight);
+            return;
         }
     }
 }
@@ -147,4 +157,38 @@ void ScaleMQTT::sendResponse(uint8_t addr, uint8_t serial, uint8_t cmdID, uint8_
     memcpy(&payload[4], &weight, 4); // 4 בייטים למשקל
 
     esp_mqtt_client_publish(m_client, ScaleConfig::MQTT::RES_TOPIC, (const char *)payload, 8, 1, 0);
+}
+
+void ScaleMQTT::scale_monitor_task(void *pvParameters)
+{
+    while (true)
+    {
+        if (m_scaleService != nullptr)
+        {
+            esp_err_t err = m_scaleService->update();
+
+            static uint32_t logCounter = 0;
+
+            if (err == ESP_OK)
+            {
+                logCounter++;
+
+                if (logCounter >= 4)
+                {
+                    logCounter = 0;
+
+                    ESP_LOGI(TAG, "MONITOR weight=%.2f stable=%d empty=%d",
+                             m_scaleService->getWeight(),
+                             m_scaleService->isStable(),
+                             m_scaleService->isEmpty());
+                }
+            }
+            else
+            {
+                ESP_LOGW(TAG, "Scale monitor update failed");
+            }
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
 }
