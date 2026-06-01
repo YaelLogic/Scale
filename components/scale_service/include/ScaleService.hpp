@@ -1,5 +1,6 @@
 #pragma once
 
+#include "driver/gpio.h"
 #include "HX711Sensor.hpp"
 #include "esp_err.h"
 
