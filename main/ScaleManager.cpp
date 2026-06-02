@@ -6,7 +6,7 @@ ScaleManager::ScaleManager()
     for (std::size_t index = 0; index < SCALE_COUNT; ++index)
     {
         const ScaleHardwareConfig &cfg = SCALE_HARDWARE_CONFIG[index];
-        m_scales.emplace_back(cfg.id, cfg.doutPin, cfg.sckPin, cfg.scaleFactor);
+        m_scales.emplace_back(cfg.id, cfg.doutPin, cfg.sckPin, cfg.scaleFactor, cfg.reportDeltaGrams);
     }
 }
 

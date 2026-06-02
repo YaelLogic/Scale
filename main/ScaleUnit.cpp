@@ -6,13 +6,15 @@ ScaleUnit::ScaleUnit(
     uint8_t id,
     gpio_num_t doutPin,
     gpio_num_t sckPin,
-    float scaleFactor)
+    float scaleFactor,
+    float reportDeltaGrams)
     : m_id(id),
       m_scaleService(doutPin, sckPin, scaleFactor),
       m_runState(RunState::IDLE),
       m_hasLastSentWeight(false),
       m_lastSentWeight(0.0f),
-      m_movementDetected(false)
+      m_movementDetected(false),
+      m_reportDeltaGrams(reportDeltaGrams)
 {
 }
 
@@ -120,4 +122,9 @@ void ScaleUnit::markMovementDetected()
 void ScaleUnit::clearMovementDetected()
 {
     m_movementDetected = false;
+}
+
+float ScaleUnit::getReportDeltaGrams() const
+{
+    return m_reportDeltaGrams;
 }

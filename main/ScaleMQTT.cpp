@@ -10,7 +10,6 @@
 #include <cstdio>
 
 static constexpr const char *TAG = "ScaleMQTT";
-static constexpr float MIN_ITEM_DELTA_GRAMS = 50.0f;
 static ScaleManager s_scaleManager;
 
 ScaleManager *ScaleMQTT::m_scaleManager = &s_scaleManager;
@@ -201,17 +200,18 @@ void ScaleMQTT::scale_monitor_task(void *pvParameters)
 
             float weight = scale.getWeight();
             float lastReported = scale.hasLastSentWeight() ? scale.getLastSentWeight() : 0.0f;
-            float delta = weight - lastReported;
+            float delta = std::fabs(weight - lastReported);
 
-            if (scale.hasMovementDetected() && delta >= MIN_ITEM_DELTA_GRAMS)
+            if (scale.hasMovementDetected() && delta >= scale.getReportDeltaGrams())
             {
                 ESP_LOGI(
                     TAG,
-                    "Scale %u new item detected: current=%.2f lastReported=%.2f delta=%.2f",
+                    "Scale %u reportable weight change: current=%.2f lastReported=%.2f delta=%.2f threshold=%.2f",
                     scale.getId(),
                     weight,
                     lastReported,
-                    delta);
+                    delta,
+                    scale.getReportDeltaGrams());
 
                 scale.setLastSentWeight(weight);
                 scale.clearMovementDetected();
@@ -242,7 +242,7 @@ void ScaleMQTT::scale_monitor_task(void *pvParameters)
             }
         }
 
-        vTaskDelay(pdMS_TO_TICKS(200));
+        vTaskDelay(pdMS_TO_TICKS(80));
     }
 }
 

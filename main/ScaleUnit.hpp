@@ -9,11 +9,12 @@
 class ScaleUnit
 {
 public:
-    ScaleUnit(uint8_t id, gpio_num_t doutPin, gpio_num_t sckPin, float scaleFactor);
+    ScaleUnit(uint8_t id, gpio_num_t doutPin, gpio_num_t sckPin, float scaleFactor, float reportDeltaGrams);
     esp_err_t init();
     esp_err_t update();
     esp_err_t tare();
 
+    float getReportDeltaGrams() const;
     float getWeight() const;
     bool isStable() const;
     bool isEmpty() const;
@@ -38,4 +39,5 @@ private:
     bool m_hasLastSentWeight;
     float m_lastSentWeight;
     bool m_movementDetected;
+    float m_reportDeltaGrams;
 };
