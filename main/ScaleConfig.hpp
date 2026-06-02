@@ -4,12 +4,12 @@
 
 namespace ScaleConfig {
     namespace WIFI {
-        inline constexpr const char* SSID = "ROBOT";
+        inline constexpr const char* SSID = "Hamazon";
         inline constexpr const char* PASSWORD = "0504141078";
     }
 
     namespace MQTT {
-        inline constexpr const char* BROKER_ADDRESS = "mqtt://192.168.4.52:1883";
+        inline constexpr const char* BROKER_ADDRESS = "mqtt://192.168.1.4:1883";
 
         inline constexpr const char* LOG_TOPIC = SCALE_NAME "/log";
         inline constexpr const char* RES_TOPIC = SCALE_NAME "/res";

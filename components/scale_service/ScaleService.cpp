@@ -1,16 +1,18 @@
 #include "ScaleService.hpp"
 #include <cmath>
 
-ScaleService::ScaleService(gpio_num_t dout_pin, gpio_num_t sck_pin)
-    : m_sensor(dout_pin, sck_pin),
+ScaleService::ScaleService(
+    gpio_num_t dout_pin,
+    gpio_num_t sck_pin,
+    float scaleFactor)
+    : m_scaleFactor(scaleFactor),
+      m_sensor(dout_pin, sck_pin),
+      m_window{0},
       m_index(0),
       m_count(0),
       m_currentWeight(0),
       m_averageWeight(0),
       m_stable(false) {
-    for (int i = 0; i < WINDOW_SIZE; i++) {
-        m_window[i] = 0;
-    }
 }
 
 esp_err_t ScaleService::init() {
@@ -19,7 +21,7 @@ esp_err_t ScaleService::init() {
         return err;
     }
 
-    m_sensor.setScale(SCALE_FACTOR);
+    m_sensor.setScale(m_scaleFactor);
     return ESP_OK;
 }
 
@@ -33,10 +35,10 @@ esp_err_t ScaleService::tare() {
     return err;
 }
 
-esp_err_t ScaleService::update() {
+esp_err_t ScaleService::update(uint8_t scaleId) {
     float weight = 0;
 
-    esp_err_t err = m_sensor.getUnits(3, &weight);
+    esp_err_t err = m_sensor.getUnits(3, &weight, scaleId);
     if (err != ESP_OK) {
         return err;
     }

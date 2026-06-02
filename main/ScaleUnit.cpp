@@ -5,12 +5,14 @@
 ScaleUnit::ScaleUnit(
     uint8_t id,
     gpio_num_t doutPin,
-    gpio_num_t sckPin)
+    gpio_num_t sckPin,
+    float scaleFactor)
     : m_id(id),
-      m_scaleService(doutPin, sckPin),
+      m_scaleService(doutPin, sckPin, scaleFactor),
       m_runState(RunState::IDLE),
       m_hasLastSentWeight(false),
-      m_lastSentWeight(0.0f)
+      m_lastSentWeight(0.0f),
+      m_movementDetected(false)
 {
 }
 
@@ -19,12 +21,13 @@ esp_err_t ScaleUnit::init()
     m_runState = RunState::IDLE;
     m_hasLastSentWeight = false;
     m_lastSentWeight = 0.0f;
+    m_movementDetected = false;
     return m_scaleService.init();
 }
 
 esp_err_t ScaleUnit::update()
 {
-    esp_err_t err = m_scaleService.update();
+    esp_err_t err = m_scaleService.update(m_id);
     if (err != ESP_OK)
     {
         return err;
@@ -38,6 +41,7 @@ void ScaleUnit::startTareFlow()
     m_runState = RunState::WAITING_FOR_STABLE_TARE;
     m_hasLastSentWeight = false;
     m_lastSentWeight = 0.0f;
+    m_movementDetected = false;
 }
 
 esp_err_t ScaleUnit::tare()
@@ -47,6 +51,7 @@ esp_err_t ScaleUnit::tare()
     {
         m_hasLastSentWeight = false;
         m_lastSentWeight = 0.0f;
+        m_movementDetected = false;
     }
     else
     {
@@ -100,4 +105,19 @@ void ScaleUnit::setLastSentWeight(float weight)
 {
     m_lastSentWeight = weight;
     m_hasLastSentWeight = true;
+}
+
+bool ScaleUnit::hasMovementDetected() const
+{
+    return m_movementDetected;
+}
+
+void ScaleUnit::markMovementDetected()
+{
+    m_movementDetected = true;
+}
+
+void ScaleUnit::clearMovementDetected()
+{
+    m_movementDetected = false;
 }

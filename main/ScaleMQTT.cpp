@@ -10,6 +10,7 @@
 #include <cstdio>
 
 static constexpr const char *TAG = "ScaleMQTT";
+static constexpr float MIN_ITEM_DELTA_GRAMS = 50.0f;
 static ScaleManager s_scaleManager;
 
 ScaleManager *ScaleMQTT::m_scaleManager = &s_scaleManager;
@@ -63,39 +64,44 @@ void ScaleMQTT::mqtt_event_handler(void *handler_args, esp_event_base_t base, in
 
     switch (event_id)
     {
-        case MQTT_EVENT_CONNECTED:
-            ESP_LOGI(TAG, "MQTT connected");
-            esp_mqtt_client_subscribe(m_client, ScaleConfig::MQTT::CMD_TOPIC, 0);
+    case MQTT_EVENT_CONNECTED:
+        ESP_LOGI(TAG, "MQTT connected");
+        esp_mqtt_client_subscribe(m_client, ScaleConfig::MQTT::CMD_TOPIC, 0);
+        ESP_LOGI(TAG, "Subscribed to CMD topic: %s", ScaleConfig::MQTT::CMD_TOPIC);
 
-            if (!m_started)
-            {
-                xTaskCreate(scale_monitor_task, "scale_monitor_task", 4096, nullptr, 5, nullptr);
-                m_started = true;
-            }
-            break;
+        if (!m_started)
+        {
+            xTaskCreate(scale_monitor_task, "scale_monitor_task", 4096, nullptr, 5, nullptr);
+            m_started = true;
+        }
+        break;
 
-        case MQTT_EVENT_DATA:
-            if (event->topic_len == std::strlen(ScaleConfig::MQTT::CMD_TOPIC) &&
-                std::memcmp(event->topic, ScaleConfig::MQTT::CMD_TOPIC, event->topic_len) == 0 &&
-                event->data_len > 0)
+    case MQTT_EVENT_DATA:
+        if (event->topic_len == std::strlen(ScaleConfig::MQTT::CMD_TOPIC) &&
+            std::memcmp(event->topic, ScaleConfig::MQTT::CMD_TOPIC, event->topic_len) == 0 &&
+            event->data_len > 0)
+        {
+            uint8_t command = static_cast<uint8_t>(event->data[0]);
+
+            ESP_LOGI(TAG, "MQTT command received: 0x%02X", command);
+
+            if (command == static_cast<uint8_t>(CommandID::Start))
             {
-                uint8_t command = static_cast<uint8_t>(event->data[0]);
-                if (command == static_cast<uint8_t>(CommandID::Start))
+                ESP_LOGI(TAG, "START command accepted and queued");
+                if (m_commandQueue != nullptr)
                 {
-                    if (m_commandQueue != nullptr)
+                    BaseType_t result = xQueueSend(m_commandQueue, &command, 0);
+                    if (result != pdTRUE)
                     {
-                        BaseType_t result = xQueueSend(m_commandQueue, &command, 0);
-                        if (result != pdTRUE)
-                        {
-                            ESP_LOGW(TAG, "MQTT command queue full");
-                        }
+                        ESP_LOGW(TAG, "MQTT command queue full");
                     }
                 }
             }
-            break;
+        }
+        break;
 
-        default:
-            break;
+    default:
+        break;
     }
 }
 
@@ -142,11 +148,29 @@ void ScaleMQTT::scale_monitor_task(void *pvParameters)
 
                 if (scale.isStable())
                 {
+                    ESP_LOGI(
+                        TAG,
+                        "Scale %u stable before tare, weight=%.2f",
+                        scale.getId(),
+                        scale.getWeight());
+
                     esp_err_t tareErr = scale.tare();
                     if (tareErr == ESP_OK)
                     {
+                        ESP_LOGI(TAG, "Scale %u tare done", scale.getId());
+
                         scale.setRunState(RunState::MONITORING);
+
+                        scale.setLastSentWeight(0.0f);
+                        scale.clearMovementDetected();
+
+                        ESP_LOGI(TAG, "Scale %u entered MONITORING", scale.getId());
+
                         sendScaleStatus(scale);
+                    }
+                    else
+                    {
+                        ESP_LOGE(TAG, "Scale %u tare failed: %s", scale.getId(), esp_err_to_name(tareErr));
                     }
                 }
                 continue;
@@ -165,13 +189,32 @@ void ScaleMQTT::scale_monitor_task(void *pvParameters)
 
             if (!scale.isStable())
             {
+                scale.markMovementDetected();
+
+                ESP_LOGI(
+                    TAG,
+                    "Scale %u movement detected, waiting for stability, weight=%.2f",
+                    scale.getId(),
+                    scale.getWeight());
                 continue;
             }
 
             float weight = scale.getWeight();
-            if (!scale.hasLastSentWeight() || std::fabs(weight - scale.getLastSentWeight()) > 0.1f)
+            float lastReported = scale.hasLastSentWeight() ? scale.getLastSentWeight() : 0.0f;
+            float delta = weight - lastReported;
+
+            if (scale.hasMovementDetected() && delta >= MIN_ITEM_DELTA_GRAMS)
             {
+                ESP_LOGI(
+                    TAG,
+                    "Scale %u new item detected: current=%.2f lastReported=%.2f delta=%.2f",
+                    scale.getId(),
+                    weight,
+                    lastReported,
+                    delta);
+
                 scale.setLastSentWeight(weight);
+                scale.clearMovementDetected();
 
                 sendResponse(
                     0,
@@ -183,6 +226,19 @@ void ScaleMQTT::scale_monitor_task(void *pvParameters)
                     0);
 
                 sendScaleStatus(scale);
+                ESP_LOGI(TAG, "Scale %u RES and STT published", scale.getId());
+            }
+            else if (scale.hasMovementDetected())
+            {
+                ESP_LOGI(
+                    TAG,
+                    "Scale %u stable after movement but delta too small: current=%.2f lastReported=%.2f delta=%.2f",
+                    scale.getId(),
+                    weight,
+                    lastReported,
+                    delta);
+
+                scale.clearMovementDetected();
             }
         }
 

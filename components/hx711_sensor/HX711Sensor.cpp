@@ -2,6 +2,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "rom/ets_sys.h"
+#include "esp_log.h"
 
 HX711Sensor::HX711Sensor(gpio_num_t dout_pin, gpio_num_t sck_pin, uint8_t gain)
     : m_dout_pin(dout_pin), m_sck_pin(sck_pin), m_gain(gain), m_scale(1.0f), m_offset(0) {}
@@ -66,11 +67,12 @@ void HX711Sensor::setScale(float scale) {
     m_scale = scale;
 }
 
-esp_err_t HX711Sensor::getUnits(size_t times, float *weight) {
+esp_err_t HX711Sensor::getUnits(size_t times, float *weight, uint8_t scaleId) {
     int64_t sum = 0;
     int32_t raw = 0;
     for (size_t i = 0; i < times; i++) {
         if (readRaw(&raw) != ESP_OK) return ESP_FAIL;
+        //ESP_LOGI("RAW_DEBUG", "Scale %d RAW: %ld", scaleId, raw);
         sum += raw;
         vTaskDelay(pdMS_TO_TICKS(10));
     }

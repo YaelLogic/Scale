@@ -6,12 +6,12 @@
 
 class ScaleService {
 public:
-    ScaleService(gpio_num_t dout_pin, gpio_num_t sck_pin);
+    ScaleService(gpio_num_t dout_pin, gpio_num_t sck_pin, float scaleFactor);
 
     esp_err_t init();
     esp_err_t tare();
     void resetStability();
-    esp_err_t update();
+    esp_err_t update(uint8_t scaleId = 0);
 
     float getWeight() const;
     bool isStable() const;
@@ -19,11 +19,11 @@ public:
     bool hasProduct() const;
 
 private:
-    static constexpr float SCALE_FACTOR = 206.2f;
     static constexpr float EMPTY_THRESHOLD_GRAMS = 5.0f;
     static constexpr float STABLE_THRESHOLD_GRAMS = 4.0f;
     static constexpr int WINDOW_SIZE = 5;
-
+    
+    float m_scaleFactor;
     HX711Sensor m_sensor;
 
     float m_window[WINDOW_SIZE];

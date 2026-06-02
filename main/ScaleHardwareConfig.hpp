@@ -9,11 +9,12 @@ struct ScaleHardwareConfig
     uint8_t id;
     gpio_num_t doutPin;
     gpio_num_t sckPin;
+    float scaleFactor;
 };
 
 static constexpr ScaleHardwareConfig SCALE_HARDWARE_CONFIG[] = {
-    {1, GPIO_NUM_4, GPIO_NUM_5},
-    {2, GPIO_NUM_6, GPIO_NUM_7},
+    {1, GPIO_NUM_4, GPIO_NUM_5, 209.48f}, //Back L
+    {2, GPIO_NUM_6, GPIO_NUM_7, 216.96f}, //Front R
 };
 
 static constexpr size_t SCALE_COUNT =

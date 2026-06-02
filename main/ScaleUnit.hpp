@@ -9,8 +9,7 @@
 class ScaleUnit
 {
 public:
-    ScaleUnit(uint8_t id, gpio_num_t doutPin, gpio_num_t sckPin);
-
+    ScaleUnit(uint8_t id, gpio_num_t doutPin, gpio_num_t sckPin, float scaleFactor);
     esp_err_t init();
     esp_err_t update();
     esp_err_t tare();
@@ -28,10 +27,15 @@ public:
     float getLastSentWeight() const;
     void setLastSentWeight(float weight);
 
+    bool hasMovementDetected() const;
+    void markMovementDetected();
+    void clearMovementDetected();
+
 private:
     uint8_t m_id;
     ScaleService m_scaleService;
     RunState m_runState;
     bool m_hasLastSentWeight;
     float m_lastSentWeight;
+    bool m_movementDetected;
 };
