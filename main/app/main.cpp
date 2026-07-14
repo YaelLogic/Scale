@@ -1,5 +1,5 @@
-#include "ScaleMQTT.hpp"
-#include "ScaleConfig.hpp"
+#include "communication/ScaleMQTT.hpp"
+#include "config/ScaleConfig.hpp"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_wifi.h"

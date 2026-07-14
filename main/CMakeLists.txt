@@ -1,10 +1,19 @@
 idf_component_register(
     SRCS
-        "main.cpp"
-        "ScaleMQTT.cpp"
-        "ScaleUnit.cpp"
-        "ScaleManager.cpp"
-    INCLUDE_DIRS "."
+        "app/main.cpp"
+        "communication/ScaleMQTT.cpp"
+        "domain/ScaleUnit.cpp"
+        "domain/ScaleManager.cpp"
+        "protocol/ScaleProtocolHandler.cpp"
+
+    INCLUDE_DIRS
+        "."
+        "app"
+        "config"
+        "communication"
+        "domain"
+        "protocol"
+
     REQUIRES
         hx711_sensor
         mqtt
